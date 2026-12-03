@@ -147,7 +147,8 @@ export function ClassCatalogue({
               disabled={pending !== null}
               waiting={pending === lop.maLopHP}
               hasCourse={takenCourses.has(lop.maMonHoc)}
-              clash={firstOverlap(lop.lich, busySlots)}
+              // Đã có môn thì lịch đang giữ chính là lớp này — không báo "trùng giờ với chính nó".
+              clash={takenCourses.has(lop.maMonHoc) ? null : firstOverlap(lop.lich, busySlots)}
               onRequest={() => onRequest(lop.maLopHP)}
             />
           ))}

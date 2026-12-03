@@ -2,8 +2,10 @@ package vn.ptit.one.enrollment.service;
 
 import java.time.Clock;
 import java.time.Instant;
+import java.util.Comparator;
 import java.util.List;
 
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.context.annotation.Profile;
 import org.springframework.dao.DuplicateKeyException;
 import org.springframework.http.HttpStatus;
@@ -16,6 +18,7 @@ import vn.ptit.one.course.service.RegistrationWindow;
 import vn.ptit.one.enrollment.model.EnrollmentPeriod;
 import vn.ptit.one.enrollment.repository.EnrollmentPeriodRepository;
 import vn.ptit.one.shared.exception.ApiException;
+import vn.ptit.one.shared.routing.CrossSiteQuery;
 
 /**
  * Đợt đăng ký (F04).
@@ -33,10 +36,13 @@ public class EnrollmentPeriodService implements RegistrationWindow {
 
     private final EnrollmentPeriodRepository periods;
     private final Clock clock;
+    private final ObjectProvider<CrossSiteQuery> crossSite;
 
-    public EnrollmentPeriodService(EnrollmentPeriodRepository periods, Clock clock) {
+    public EnrollmentPeriodService(EnrollmentPeriodRepository periods, Clock clock,
+            ObjectProvider<CrossSiteQuery> crossSite) {
         this.periods = periods;
         this.clock = clock;
+        this.crossSite = crossSite;
     }
 
     // --- API công khai cho module khác -----------------------------------
@@ -56,6 +62,12 @@ public class EnrollmentPeriodService implements RegistrationWindow {
 
     public List<EnrollmentPeriod> search(AuthenticatedUser user, String maHocKy) {
         String campusScope = user.role() == Role.ADMIN_MASTER ? null : user.homeCampus();
+        CrossSiteQuery q = crossSite.getIfAvailable();
+        if (q != null && q.atMaster()) {
+            // Phần 2: Master không có DotDangKy — gộp từ mọi cơ sở.
+            return q.collect(() -> periods.search(maHocKy, campusScope)).stream()
+                    .sorted(Comparator.comparing(EnrollmentPeriod::maDot)).toList();
+        }
         return periods.search(maHocKy, campusScope);
     }
 
