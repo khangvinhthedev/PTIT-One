@@ -2,15 +2,13 @@ import { ROUTES } from '@/shared/constants'
 
 import type {
   FeatureLink,
-  StaffProfile,
   TeacherProfile,
   TeachingClass,
-  TermReport,
 } from '../types'
 
 /**
  * Dữ liệu tạm cho trang Thông tin của giảng viên và quản trị — khớp tài khoản
- * demo `GVHCM001`, `admin.hcm`, `admin.master`. Lớp của GV trùng màn đăng ký
+ * demo `GVHCM001`; quyền và lối tắt của quản trị. Lớp của GV trùng màn đăng ký
  * (INT1313, INT14148 do thầy Đặng Quốc Việt dạy).
  */
 
@@ -76,94 +74,6 @@ export const DEMO_TEACHER_SUMMARY = {
   /** Mỗi lớp một buổi/tuần — tính từ `GET /api/me/teaching-schedule?tuan=`. */
   buoiDayTrongTuan: DEMO_TEACHING.length,
 }
-
-export const DEMO_CAMPUS_ADMIN: StaffProfile = {
-  tenDangNhap: 'admin.hcm',
-  hoTen: 'Quản trị Phòng Đào tạo (demo)',
-  maCoSo: 'HCM',
-  tenCoSo: 'Cơ sở TP. Hồ Chí Minh',
-  email: 'daotao@ptithcm.edu.vn',
-}
-
-export const DEMO_MASTER_ADMIN: StaffProfile = {
-  tenDangNhap: 'admin.master',
-  hoTen: 'Quản trị danh mục (demo)',
-  maCoSo: null,
-  tenCoSo: null,
-  email: 'master@ptit.edu.vn',
-}
-
-/** Thống kê HK1 2026-27 theo cơ sở. HCM khớp 15 lớp demo của màn đăng ký. */
-export const DEMO_CAMPUS_REPORTS: readonly TermReport[] = [
-  {
-    maCoSo: 'HCM',
-    tenPhamVi: 'Cơ sở TP. Hồ Chí Minh',
-    soLop: 15,
-    luotDangKy: 585,
-    soSinhVien: 212,
-    tongSucChua: 835,
-    tongDaDangKy: 585,
-    soLopDay: 1,
-    chuaCongBo: 15,
-    daCongBo: 0,
-    daKhoa: 0,
-  },
-  {
-    maCoSo: 'HN',
-    tenPhamVi: 'Cơ sở Hà Nội',
-    soLop: 22,
-    luotDangKy: 910,
-    soSinhVien: 338,
-    tongSucChua: 1200,
-    tongDaDangKy: 910,
-    soLopDay: 4,
-    chuaCongBo: 22,
-    daCongBo: 0,
-    daKhoa: 0,
-  },
-  {
-    maCoSo: 'DN',
-    tenPhamVi: 'Cơ sở Đà Nẵng',
-    soLop: 9,
-    luotDangKy: 301,
-    soSinhVien: 117,
-    tongSucChua: 450,
-    tongDaDangKy: 301,
-    soLopDay: 0,
-    chuaCongBo: 9,
-    daCongBo: 0,
-    daKhoa: 0,
-  },
-]
-
-/** Toàn hệ thống — Admin Master xem không lọc cơ sở. */
-export const DEMO_SYSTEM_REPORT: TermReport = DEMO_CAMPUS_REPORTS.reduce<TermReport>(
-  (sum, r) => ({
-    ...sum,
-    soLop: sum.soLop + r.soLop,
-    luotDangKy: sum.luotDangKy + r.luotDangKy,
-    soSinhVien: sum.soSinhVien + r.soSinhVien,
-    tongSucChua: sum.tongSucChua + r.tongSucChua,
-    tongDaDangKy: sum.tongDaDangKy + r.tongDaDangKy,
-    soLopDay: sum.soLopDay + r.soLopDay,
-    chuaCongBo: sum.chuaCongBo + r.chuaCongBo,
-    daCongBo: sum.daCongBo + r.daCongBo,
-    daKhoa: sum.daKhoa + r.daKhoa,
-  }),
-  {
-    maCoSo: null,
-    tenPhamVi: 'Toàn hệ thống',
-    soLop: 0,
-    luotDangKy: 0,
-    soSinhVien: 0,
-    tongSucChua: 0,
-    tongDaDangKy: 0,
-    soLopDay: 0,
-    chuaCongBo: 0,
-    daCongBo: 0,
-    daKhoa: 0,
-  },
-)
 
 /** Quyền theo bảng phân quyền trong `docs/PTIT-One-API-Contract.md`. */
 export const CAMPUS_ADMIN_RIGHTS: readonly string[] = [

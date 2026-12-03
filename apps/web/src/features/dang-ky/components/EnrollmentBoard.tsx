@@ -63,7 +63,10 @@ export function EnrollmentBoard({
     cancel,
     resetDemo,
   } = useEnrollment(maHocKy)
-  const [scope, setScope] = useState<Scope>('KE_HOACH')
+  const [chosen, setScope] = useState<Scope>('KE_HOACH')
+  /* API thật chưa trả hocKyHienTai nên mục KE_HOACH bị ẩn khỏi ô chọn; giữ nó
+     làm mặc định thì ô hiện "Lọc theo môn học" mà danh sách luôn rỗng. */
+  const scope: Scope = chosen === 'KE_HOACH' && !program?.hocKyHienTai ? 'MON_HOC' : chosen
   const [scopeParam, setScopeParam] = useState('')
   const [filters, setFilters] = useState<Record<FilterKey, string>>({
     maMonHoc: '',
