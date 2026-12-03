@@ -6,10 +6,6 @@ import type { SessionUser } from '@/features/auth'
 import {
   CAMPUS_ADMIN_FEATURES,
   CAMPUS_ADMIN_RIGHTS,
-  DEMO_CAMPUS_ADMIN,
-  DEMO_CAMPUS_REPORTS,
-  DEMO_MASTER_ADMIN,
-  DEMO_SYSTEM_REPORT,
   FeatureLinks,
   fetchProfile,
   fetchTeacherProfile,
@@ -29,7 +25,9 @@ import {
   TeachingClasses,
   TermReportCard,
 } from '@/features/ho-so'
-import type { FeatureLink } from '@/features/ho-so'
+import type { FeatureLink, TermReport } from '@/features/ho-so'
+import { getSummary, listCampuses, listTerms } from '@/features/bao-cao'
+import type { ReportSummary } from '@/features/bao-cao'
 import { StudyProgress, useTerms, useTimetables } from '@/features/lich-hoc'
 import { teachingClasses } from '@/features/nhap-diem'
 import { AccessStats } from '@/features/thong-ke'
@@ -44,9 +42,8 @@ import styles from './UserInfoPage.module.scss'
  * Trang Thông tin sau khi đăng nhập: hồ sơ · số liệu nhanh · kết quả học tập ·
  * tài khoản và lối tắt.
  *
- * Phần sinh viên lấy từ API (`/api/me/profile`, `/api/me/transcript`), hoặc dữ
- * liệu mẫu khi `VITE_API_MODE` chưa là `api`. Giảng viên và quản trị vẫn dùng
- * dữ liệu mẫu — xem ghi chú ở `TeacherInfo` và `AdminInfo`.
+ * Lấy từ API (`/api/me/profile`, `/api/me/transcript`, `/api/reports/summary`),
+ * hoặc dữ liệu mẫu khi `VITE_API_MODE` chưa là `api`.
  */
 export function UserInfoPage() {
   const { user } = useAuth()
@@ -254,15 +251,45 @@ function TeacherInfo({ user }: { user: SessionUser }) {
   )
 }
 
+function toTermReport(s: ReportSummary, tenPhamVi: string): TermReport {
+  return {
+    maCoSo: s.phamVi.maCoSo,
+    tenPhamVi,
+    soLop: s.dangKy.soLop,
+    luotDangKy: s.dangKy.luotDangKy,
+    soSinhVien: s.dangKy.soSinhVien,
+    tongSucChua: s.sucChua.tongSucChua,
+    tongDaDangKy: s.sucChua.tongDaDangKy,
+    soLopDay: s.sucChua.soLopDay,
+    ...s.tienDoDiem,
+  }
+}
+
 /** Quản trị: thông tin tài khoản + phạm vi quyền, thống kê học kỳ của phạm vi mình. */
 function AdminInfo({ user }: { user: SessionUser }) {
   const master = user.role === 'ADMIN_MASTER'
-  const admin = master ? DEMO_MASTER_ADMIN : DEMO_CAMPUS_ADMIN
-  const report = master
-    ? DEMO_SYSTEM_REPORT
-    : (DEMO_CAMPUS_REPORTS.find((r) => r.maCoSo === user.homeCampus) ?? DEMO_CAMPUS_REPORTS[0]!)
+  const load = useCallback(async () => {
+    // Không dùng currentTerm(): nó gọi /api/enrollment-periods, Admin Master bị 503 ở đó.
+    const [terms, campuses] = await Promise.all([listTerms(), listCampuses()])
+    const maHocKy = terms[0]?.maHocKy
+    if (!maHocKy) throw new Error('Chưa có học kỳ nào.')
+    if (!master) {
+      const ten = campuses.find((c) => c.maCoSo === user.homeCampus)?.tenCoSo ?? user.homeCampus ?? '—'
+      return { report: toTermReport(await getSummary(maHocKy, user.homeCampus, user.homeCampus), ten) }
+    }
+    const [all, ...each] = await Promise.all([
+      getSummary(maHocKy, null, null),
+      ...campuses.map((c) => getSummary(maHocKy, c.maCoSo, null)),
+    ])
+    return {
+      report: toTermReport(all, 'Toàn hệ thống'),
+      byCampus: each.map((s, i) => toTermReport(s, campuses[i]!.tenCoSo)),
+    }
+  }, [master, user.homeCampus])
+  const { data, error } = useAsyncData(load)
+  const report = data?.report
   // Cùng cách làm tròn (1 chữ số) với thẻ thống kê bên dưới.
-  const fill = report.tongSucChua
+  const fill = report?.tongSucChua
     ? `${Math.round((report.tongDaDangKy / report.tongSucChua) * 1000) / 10}%`
     : '—'
 
@@ -275,11 +302,11 @@ function AdminInfo({ user }: { user: SessionUser }) {
             title="Thông tin quản trị"
             rows={[
               { label: 'Tài khoản', value: user.username },
-              { label: 'Họ tên', value: user.hoTen ?? admin.hoTen },
+              { label: 'Họ tên', value: user.hoTen ?? '—' },
               { label: 'Vai trò', value: ROLE_LABELS[user.role] },
               // ADMIN_MASTER không thuộc cơ sở nào — ghi rõ, không để trống.
-              { label: 'Phạm vi', value: master ? 'Toàn hệ thống' : admin.tenCoSo },
-              { label: 'Email', value: admin.email },
+              { label: 'Phạm vi', value: master ? 'Toàn hệ thống' : (report?.tenPhamVi ?? user.homeCampus) },
+              { label: 'Email', value: user.email ?? '—' },
               { label: 'Trạng thái', value: 'Hoạt động' },
             ]}
           />
@@ -287,6 +314,9 @@ function AdminInfo({ user }: { user: SessionUser }) {
         </>
       }
       summary={
+        !report ? (
+          <p role={error ? 'alert' : undefined}>{error ?? 'Đang tải thống kê…'}</p>
+        ) : (
         <>
           <div className={styles.tilePair}>
             <StatTile
@@ -321,9 +351,10 @@ function AdminInfo({ user }: { user: SessionUser }) {
           <TermReportCard
             title="Thống kê học kỳ hiện tại"
             report={report}
-            byCampus={master ? DEMO_CAMPUS_REPORTS : undefined}
+            byCampus={data?.byCampus}
           />
         </>
+        )
       }
     />
   )

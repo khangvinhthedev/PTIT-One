@@ -1,6 +1,7 @@
 package vn.ptit.one.enrollment.repository;
 
 import java.time.LocalDateTime;
+import java.time.LocalTime;
 import java.util.List;
 import java.util.Optional;
 
@@ -10,6 +11,7 @@ import org.springframework.stereotype.Repository;
 
 import vn.ptit.one.enrollment.model.CrossSiteRequest;
 import vn.ptit.one.timetable.model.ScheduleSlot;
+import vn.ptit.one.timetable.model.TimetableEntry;
 
 /**
  * Phía <b>Home</b> của saga đăng ký liên cơ sở: {@code YeuCauHocLienCoSo},
@@ -241,6 +243,31 @@ public class CrossSiteRepository {
                 """, (rs, rowNum) -> new ScheduleSlot(
                         rs.getInt("Thu"), rs.getInt("TietBatDau"), rs.getInt("SoTiet"),
                         rs.getString("PhongHoc"), rs.getInt("TuanBatDau"), rs.getInt("TuanKetThuc")),
+                maSinhVien, maHocKy);
+    }
+
+    /**
+     * Buổi học liên cơ sở cho thời khoá biểu. Giảng viên thuộc Host nên để trống;
+     * hình thức luôn trực tuyến vì v1 chỉ cho lớp trực tuyến học liên cơ sở.
+     */
+    public List<TimetableEntry> mirrorEntries(String maSinhVien, String maHocKy) {
+        return jdbc.query("""
+                SELECT k.MaLopHP, k.MaMonHoc, m.TenMonHoc,
+                       h.Thu, h.TietBatDau, h.SoTiet, h.PhongHoc, h.TuanBatDau, h.TuanKetThuc,
+                       vao.GioBatDau, ra.GioKetThuc
+                  FROM dbo.LichHocMirror h
+                  JOIN dbo.DangKyMonHoc k ON k.MaSinhVien = h.MaSinhVien AND k.MaHocKy = h.MaHocKy
+                                         AND k.MaMonHoc = h.MaMonHoc
+                  JOIN dbo.MonHoc m ON m.MaMonHoc = h.MaMonHoc
+                  LEFT JOIN dbo.KhungGioTiet vao ON vao.SoTiet = h.TietBatDau
+                  LEFT JOIN dbo.KhungGioTiet ra  ON ra.SoTiet = h.TietBatDau + h.SoTiet - 1
+                 WHERE h.MaSinhVien = ? AND h.MaHocKy = ?
+                """, (rs, rowNum) -> new TimetableEntry(
+                        rs.getString("MaLopHP"), rs.getString("MaMonHoc"), rs.getString("TenMonHoc"),
+                        null, "TRUC_TUYEN",
+                        rs.getInt("Thu"), rs.getInt("TietBatDau"), rs.getInt("SoTiet"),
+                        rs.getString("PhongHoc"), rs.getInt("TuanBatDau"), rs.getInt("TuanKetThuc"),
+                        rs.getObject("GioBatDau", LocalTime.class), rs.getObject("GioKetThuc", LocalTime.class)),
                 maSinhVien, maHocKy);
     }
 

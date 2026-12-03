@@ -151,6 +151,7 @@ export function useCrossCampus(maHocKy: string, homeCampus: string | null) {
         setNotice({ tone: 'error', text: cause instanceof ApiError ? cause.message : NETWORK })
       } finally {
         await refresh().catch(() => undefined)
+        setTick((n) => n + 1) // sĩ số lớp ở Host vừa đổi
         setPending(null)
       }
     },

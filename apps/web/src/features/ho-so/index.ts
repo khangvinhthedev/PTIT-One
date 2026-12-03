@@ -39,10 +39,6 @@ export { DEMO_PROFILE, DEMO_RESULTS, DEMO_SUMMARY, STUDENT_FEATURES } from './da
 export {
   CAMPUS_ADMIN_FEATURES,
   CAMPUS_ADMIN_RIGHTS,
-  DEMO_CAMPUS_ADMIN,
-  DEMO_CAMPUS_REPORTS,
-  DEMO_MASTER_ADMIN,
-  DEMO_SYSTEM_REPORT,
   DEMO_TEACHER,
   DEMO_TEACHER_SUMMARY,
   DEMO_TEACHING,
@@ -55,7 +51,6 @@ export type {
   CourseResult,
   FeatureLink,
   StudentProfile,
-  StaffProfile,
   StudentSummary,
   TeacherProfile,
   TeachingClass,

@@ -138,15 +138,6 @@ export interface TeachingClass {
   hinhThucHoc: string
 }
 
-/** Tài khoản quản trị — không gắn hồ sơ SV/GV. `maCoSo = null` với Admin Master. */
-export interface StaffProfile {
-  tenDangNhap: string
-  hoTen: string
-  maCoSo: string | null
-  tenCoSo: string | null
-  email: string | null
-}
-
 /** Khớp `ReportSummary` (`GET /api/reports/summary`) — rút gọn cho trang Thông tin. */
 export interface TermReport {
   /** `null` = toàn hệ thống (Admin Master). */

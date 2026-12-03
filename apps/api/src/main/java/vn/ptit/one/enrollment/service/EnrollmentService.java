@@ -20,6 +20,7 @@ import vn.ptit.one.course.service.CourseService;
 import vn.ptit.one.enrollment.model.EnrolledCourse;
 import vn.ptit.one.enrollment.model.RegistrationResult;
 import vn.ptit.one.enrollment.model.StudentEnrollments;
+import vn.ptit.one.enrollment.repository.CrossSiteRepository;
 import vn.ptit.one.enrollment.repository.EnrollmentRepository;
 import vn.ptit.one.enrollment.repository.EnrollmentRepository.TermCredits;
 import vn.ptit.one.grade.policy.GradePolicy;
@@ -29,6 +30,7 @@ import vn.ptit.one.notification.model.NotificationTerms;
 import vn.ptit.one.notification.model.Recipient;
 import vn.ptit.one.notification.service.NotificationPublisher;
 import vn.ptit.one.shared.exception.ApiException;
+import vn.ptit.one.shared.routing.SiteContext;
 import vn.ptit.one.student.model.StudentProfile;
 import vn.ptit.one.student.service.StudentDirectory;
 import vn.ptit.one.timetable.service.ScheduleService;
@@ -56,6 +58,7 @@ public class EnrollmentService {
     private static final int LOCK_TIMEOUT_MS = 5_000;
 
     private final EnrollmentRepository enrollments;
+    private final CrossSiteRepository crossSite;
     private final ClassSectionService classes;
     private final CourseService courses;
     private final EnrollmentPeriodService periods;
@@ -66,11 +69,13 @@ public class EnrollmentService {
     private final EnrollmentProperties properties;
     private final Clock clock;
 
-    public EnrollmentService(EnrollmentRepository enrollments, ClassSectionService classes,
+    public EnrollmentService(EnrollmentRepository enrollments, CrossSiteRepository crossSite,
+            ClassSectionService classes,
             CourseService courses, EnrollmentPeriodService periods, ScheduleService schedules,
             GradeRecords grades, StudentDirectory students, NotificationPublisher notifications,
             EnrollmentProperties properties, Clock clock) {
         this.enrollments = enrollments;
+        this.crossSite = crossSite;
         this.classes = classes;
         this.courses = courses;
         this.periods = periods;
@@ -149,6 +154,13 @@ public class EnrollmentService {
         if (trung.isPresent()) {
             throw new ApiException(HttpStatus.CONFLICT, "SCHEDULE_CLASH",
                     "Lớp %s trùng lịch với lớp %s bạn đã đăng ký.".formatted(maLopHP, trung.get()));
+        }
+        /* Lớp liên cơ sở không có LichHoc ở đây, chỉ có LichHocMirror. explicit() null
+           = Phần 1: database tập trung không có bảng mirror. */
+        if (SiteContext.explicit() != null && ScheduleService.firstOverlap(
+                schedules.classSlots(maLopHP), crossSite.mirrorSlots(sv.maSinhVien(), maHocKy)).isPresent()) {
+            throw new ApiException(HttpStatus.CONFLICT, "SCHEDULE_CLASH",
+                    "Lớp %s trùng lịch với lớp liên cơ sở bạn đang giữ.".formatted(maLopHP));
         }
 
         // --- Ghi: SinhVienHocKy → LopHocPhan → DangKyHocPhan → DangKyMonHoc → Diem

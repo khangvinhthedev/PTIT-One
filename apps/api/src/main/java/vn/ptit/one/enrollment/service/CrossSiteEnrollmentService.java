@@ -17,6 +17,7 @@ import vn.ptit.one.enrollment.model.HostDecision;
 import vn.ptit.one.enrollment.service.CrossSiteHomeService.Pending;
 import vn.ptit.one.shared.exception.ApiException;
 import vn.ptit.one.shared.routing.SiteContext;
+import vn.ptit.one.shared.routing.SiteProperties;
 import vn.ptit.one.timetable.model.ScheduleSlot;
 import vn.ptit.one.timetable.service.ScheduleService;
 
@@ -37,12 +38,14 @@ public class CrossSiteEnrollmentService {
     private final CrossSiteHomeService home;
     private final CrossSiteHostService host;
     private final ScheduleService schedules;
+    private final SiteProperties sites;
 
     public CrossSiteEnrollmentService(CrossSiteHomeService home, CrossSiteHostService host,
-            ScheduleService schedules) {
+            ScheduleService schedules, SiteProperties sites) {
         this.home = home;
         this.host = host;
         this.schedules = schedules;
+        this.sites = sites;
     }
 
     /**
@@ -54,6 +57,7 @@ public class CrossSiteEnrollmentService {
      */
     public CrossSiteRequest request(AuthenticatedUser user, String maCoSoHost, String maLopHP) {
         String maSinhVien = requireStudent(user);
+        requireOtherCampus(user, maCoSoHost);
 
         // 0. Đọc lớp + lịch ở Host. Chỉ đọc, chưa ghi gì.
         ClassSection lop = SiteContext.runAt(maCoSoHost, () -> host.readClass(maLopHP));
@@ -130,6 +134,7 @@ public class CrossSiteEnrollmentService {
     public List<CrossCampusClassOffer> availableClasses(AuthenticatedUser user, String maCoSoHost,
             String maHocKy) {
         requireStudent(user);
+        requireOtherCampus(user, maCoSoHost);
         return SiteContext.runAt(maCoSoHost, () -> host.openForCrossCampus(maHocKy).stream()
                 .map(lop -> CrossCampusClassOffer.of(lop, schedules.classSlots(lop.maLopHP())))
                 .toList());
@@ -140,6 +145,19 @@ public class CrossSiteEnrollmentService {
                 () -> host.decide(cho.maYeuCau(), cho.maLopHP(), cho.maSinhVien(),
                         cho.maCoSoNhaSV(), cho.hoTen(), cho.phienBanLich()));
         home.applyDecision(cho.maYeuCau(), quyetDinh);
+    }
+
+    /**
+     * Mã lạ thì RoutingDataSource lặng lẽ rơi về Master (không có {@code LopHocPhan})
+     * và lỗi SQL hiện ra như "database hỏng" — chặn sớm bằng 404.
+     */
+    void requireOtherCampus(AuthenticatedUser user, String maCoSoHost) {
+        SiteProperties.Node node = sites.nodes() == null ? null : sites.nodes().get(maCoSoHost);
+        boolean known = node != null && node.url() != null && !node.url().isBlank();
+        if (!known || maCoSoHost.equals(user.homeCampus())) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "CAMPUS_NOT_FOUND",
+                    "Không có cơ sở %s để đăng ký liên cơ sở.".formatted(maCoSoHost));
+        }
     }
 
     private static String requireStudent(AuthenticatedUser user) {

@@ -66,3 +66,6 @@ tmp/
 # config.example.psd1 moi la ban mau duoc commit.
 config.local.psd1
 **/config.local.psd1
+
+# Playwright MCP: snapshot, log, kịch bản tạm
+.playwright-mcp/
