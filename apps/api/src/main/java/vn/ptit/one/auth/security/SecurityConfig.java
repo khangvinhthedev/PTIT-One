@@ -40,7 +40,8 @@ public class SecurityConfig {
 
     @Bean
     public SecurityFilterChain apiSecurity(HttpSecurity http, CsrfTokenRepository csrfTokenRepository,
-            ObjectProvider<SessionService> sessions, ApiErrorWriter errorWriter) throws Exception {
+            ObjectProvider<SessionService> sessions, ObjectProvider<LoginSiteResolver> siteResolver,
+            ApiErrorWriter errorWriter) throws Exception {
         JsonAuthErrorHandler errors = new JsonAuthErrorHandler(errorWriter);
         /* Handler không che (XOR) token: SPA đọc thẳng giá trị cookie, và
            token trả ở GET /api/auth/csrf trùng với cookie. */
@@ -65,7 +66,17 @@ public class SecurityConfig {
                 // Ba endpoint này tự xác định phiên qua cookie, không đòi access còn hạn.
                 .requestMatchers(HttpMethod.POST, "/api/auth/login", "/api/auth/refresh",
                         "/api/auth/logout").permitAll()
+                // Người chưa kích hoạt / quên mật khẩu chưa đăng nhập được.
+                .requestMatchers(HttpMethod.POST, "/api/auth/activate", "/api/auth/activate/resend",
+                        "/api/auth/forgot-password",
+                        "/api/auth/reset-password").permitAll()
                 .requestMatchers("/error").permitAll()
+                /* Swagger UI phải tải được TRƯỚC khi đăng nhập, nếu không thì
+                   không ai dùng được form login ngay trong đó. Spec chỉ lộ hình
+                   dạng API — thứ frontend vốn đã biết — không lộ dữ liệu.
+                   Tắt hẳn ngoài máy dev bằng springdoc.api-docs.enabled=false. */
+                .requestMatchers(HttpMethod.GET, "/v3/api-docs", "/v3/api-docs/**",
+                        "/swagger-ui.html", "/swagger-ui/**").permitAll()
                 // Lộ tên DB và login SQL — chỉ quản trị được xem.
                 .requestMatchers("/api/health/db").hasAnyRole(
                         Role.ADMIN_CO_SO.name(), Role.ADMIN_MASTER.name())
@@ -74,7 +85,7 @@ public class SecurityConfig {
                 .bearerTokenResolver(new CookieBearerTokenResolver())
                 .authenticationEntryPoint(errors)
                 .accessDeniedHandler(errors)
-                .jwt(jwt -> jwt.jwtAuthenticationConverter(new SessionJwtAuthenticationConverter(sessions))))
+                .jwt(jwt -> jwt.jwtAuthenticationConverter(new SessionJwtAuthenticationConverter(sessions, siteResolver))))
             .exceptionHandling(ex -> ex
                 .authenticationEntryPoint(errors)
                 .accessDeniedHandler(errors));

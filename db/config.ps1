@@ -18,16 +18,24 @@
     # Plan B — tất cả một máy  : dùng named instance, ví dụ '.\SITE_HN'.
     # -----------------------------------------------------------------
     Servers = @{
+        # Cap nhat 01/12: BON may rieng (khong con HCM chung instance voi
+        # Master nhu "phuong an 3 may" o tren) — ca bon da xac nhan qua
+        # @@SERVERNAME tren may that.
         MASTER = 'DESKTOP-85V5Q0S\PTITONE'
-        HCM    = 'DESKTOP-85V5Q0S\PTITONE'
-        HN     = 'SRV-HN'
-        DN     = 'SRV-DN'
+        HCM    = 'DESKTOP-2G45589'
+        HN     = 'DESKTOP-IDRP0NT\PTITONE'
+        DN     = 'LAPTOP-M28LPG8G\PTITONE'
     }
 
     # -----------------------------------------------------------------
     # Tên database. Tiền tố PTITONE_ theo tên dự án.
     # -----------------------------------------------------------------
     Databases = @{
+        # Nguon de tach du lieu sang topology phan tan (db/migrate). Phai nam
+        # CUNG INSTANCE voi MASTER — script migrate doc no bang ten hai phan.
+        # Sau khi doi soat xong thi backup roi go; xem db/migrate/README.
+        CENTRAL = 'PTITONE_CENTRAL'
+
         MASTER = 'PTITONE_MASTER'
         HCM    = 'PTITONE_HCM'
         HN     = 'PTITONE_HN'

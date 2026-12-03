@@ -13,8 +13,11 @@ nghiệp vụ với một database tập trung; Phần 2 phân tán lập kế h
 Được dựng `apps/api` và nối chức năng Phần 1 trước cổng G3 của lịch cũ.
 Frontend ở `apps/web`, backend ở `apps/api`; nhóm đã thống nhất cấu trúc này.
 Mọi hướng dẫn chạy, cấu hình và tính năng mới dùng hai đường dẫn trên.
-Backend chia module nghiệp vụ: `auth`, `student`, `course`, `enrollment`,
-`grade`, `timetable`; `health` phục vụ liveness, `shared` chứa kỹ thuật dùng chung.
+Backend chia module nghiệp vụ: `auth`, `student`, `teacher`, `course`,
+`enrollment`, `grade`, `timetable`, `notification` (thêm 02/10/2026, sở hữu
+`ThongBao`, `ThongBaoNguoiNhan`); `report` chỉ đọc, không sở hữu bảng;
+`health` phục vụ liveness, `shared` chứa kỹ thuật dùng chung. Mỗi bảng có
+đúng MỘT module sở hữu.
 Trong mỗi module, thêm `controller/service/repository/dto/model` khi có code;
 `policy` dành cho quy tắc thuần phức tạp. Không dựng lại bốn tầng chung
 `domain/application/infrastructure/interfaces` ở package gốc.
@@ -23,8 +26,12 @@ không import Spring/JDBC. Module gọi API công khai của nhau, không truy c
 repository nội bộ của module khác; không phụ thuộc vòng. `shared` không
 import module nghiệp vụ. Không tạo interface chỉ để ghép cặp với mọi class.
 API đã nối `PTITONE_CENTRAL` qua profile `central` (một DataSource); profile
-mặc định không nối DB. Chưa có schema, xác thực và API nghiệp vụ — trạng thái
-thật ở `docs/PTIT-One-Backend-Khoi-Dong.md`.
+mặc định không nối DB. Đã có schema `V1`–`V4`, xác thực A0 và API nghiệp vụ
+Phần 1 (F02–F09, thống kê, thông báo) — trạng thái thật ở
+`docs/PTIT-One-Backend-Khoi-Dong.md`.
+F02 ở chế độ phân tán đi qua Outbox *Vòng đời sinh viên* (mục C2): Master ghi
+danh bạ `CHO_KICH_HOAT` + sự kiện, `MasterOutboxWorker` dựng hồ sơ ở cơ sở nhà
+TRƯỚC rồi mới mở danh bạ. Kiểm bằng `db/tests/95-demo-cap-ho-so.ps1`.
 Các ràng buộc phân tán bên dưới áp dụng khi triển khai Phần 2, không phải
 điều kiện để skeleton hoặc Phần 1 khởi động.
 
@@ -68,6 +75,18 @@ Trước khi sinh code, đọc mục **0.1b** (năm yêu cầu bắt buộc) và
 | **`initialization-fail-timeout: -1`** | Bắt buộc, để ứng dụng vẫn khởi động khi một site đang tắt. Thiếu nó là hỏng kịch bản demo tắt site |
 | **Thứ tự Outbox** | Upsert vào mirror **TRƯỚC**, đánh dấu `SENT` **SAU**. Đảo thứ tự là mất sự kiện vĩnh viễn |
 | **Outbox chỉ cho sinh viên khách** | Sinh viên có cơ sở nhà trùng site thì điểm đã nằm đúng chỗ, không phát sự kiện |
+
+## Viết ngắn
+
+Chú thích và script dài gấp đôi phần code là lãng phí, không phải cẩn thận.
+
+- Chú thích chỉ giữ **cảnh báo bẫy** và **lý do một quyết định khác thường**.
+  Cắt phần diễn giải lại điều code đã nói rõ
+- Script test/demo: in **kết luận** (`PASS` / `LECH` / số đo), không in tường
+  thuật từng bước. Một script tự khẳng định thắng một script tự thuật lại
+- Tài liệu: bảng và số đo thay cho đoạn văn. Mỗi ý một lần, không nhắc lại ở
+  phần kết
+- Không viết thêm tài liệu nếu không được yêu cầu
 
 ## Quy ước đặt tên
 

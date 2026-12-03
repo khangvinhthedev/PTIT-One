@@ -24,6 +24,17 @@ $scripts = @(
     @{ Path = 'master/02-danhba-nguoidung.sql'; Sites = @('MASTER') }
     @{ Path = 'master/03-taikhoan-master.sql'; Sites = @('MASTER') }
     @{ Path = 'master/04-seed-danhmuc.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/05-phien-dang-nhap.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/06-sp-chuyen-co-so.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/07-bao-cao-phan-tan.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/08-thong-ke-hoc-vu.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/09-thong-bao.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/11-outbox.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/10-vai-tro.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/12-grant-thuc-thi.sql'; Sites = @('MASTER') }
+    @{ Path = 'migrate/50-tach-du-lieu.sql'; Sites = @('MASTER') }
+    @{ Path = 'migrate/51-doi-soat.sql'; Sites = @('MASTER') }
+    @{ Path = 'replication/20-linked-server.sql'; Sites = @('MASTER') }
     @{ Path = 'replication/30-distributor.sql'; Sites = @('MASTER') }
     @{ Path = 'replication/31-publication.sql'; Sites = @('MASTER') }
     @{ Path = 'replication/32-subscription.sql'; Sites = @('MASTER') }
@@ -34,13 +45,38 @@ $scripts = @(
     @{ Path = 'site/10-schema-vanhanh.sql'; Sites = @('HCM','HN','DN') }
     @{ Path = 'site/11-rangbuoc.sql'; Sites = @('HCM','HN','DN') }
     @{ Path = 'site/12-chimuc.sql'; Sites = @('HCM','HN','DN') }
+    @{ Path = 'site/13-bao-ve-subscriber.sql'; Sites = @('HCM','HN','DN') }
+    @{ Path = 'site/14-vai-tro-va-toan-ven.sql'; Sites = @('HCM','HN','DN') }
     # Demo doc trong SSMS, khong phai buoc cai dat. Van phai bien dich duoc.
     # File nay CO CHU Y ghi thang ten database thay vi dung bien SQLCMD:
     # SSMS khong giu :setvar giua hai lan F5, con qua sqlcmd thi :setvar de
     # len -v — nen bien SQLCMD o day khong doi duoc dich, chi them rac roi.
     @{ Path = 'tests/90-demo-nhan-ban.sql'; Sites = @('HCM') }
+    @{ Path = 'tests/91-demo-chuyen-co-so.sql'; Sites = @('MASTER') }
+    @{ Path = 'tests/92-do-truy-van-phan-tan.sql'; Sites = @('MASTER') }
+    @{ Path = 'tests/93-do-tre-nhan-ban.sql'; Sites = @('MASTER') }
+    @{ Path = 'tests/97-demo-phan-quyen.sql'; Sites = @('HCM') }
+    # Spike DTC: chay TAI HCM, goi sang HN qua Linked Server. Dung LnkHN/DbHN
+    # ma runner da cap san — khong tu dat ten bien moi.
+    @{ Path = 'spike/01-kiem-dtc.sql'; Sites = @('HCM') }
     @{ Path = 'central/00-create-database.sql'; Sites = @('CENTRAL'); Db = 'master'; CentralAction = 'CreateDatabase' }
     @{ Path = 'central/tests/00-verify-database.sql'; Sites = @('CENTRAL'); Db = 'PTITONE_CENTRAL'; CentralAction = 'VerifyDatabase' }
+    # Plain: Flyway hoac sqlcmd goi thang, KHONG co bien SQLCMD va khong qua runner.
+    # Chi kiem cu phap T-SQL; bien SQLCMD lot vao day la loi (Flyway khong hieu).
+    @{ Path = 'central/migrations/V1__auth_slice.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V2__hoc_vu_schema.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V3__dot_dang_ky_mot_dot_mo.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V4__thong_bao.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V5__kich_hoat_tai_khoan.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V6__email_va_ma_xac_thuc.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V7__ma_co_so_chu_hoa.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V8__ho_so_sinh_vien.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V9__ho_so_giang_vien.sql'; Plain = $true }
+    @{ Path = 'central/migrations/V10__nguoi_cap_ma_kich_hoat.sql'; Plain = $true }
+    @{ Path = 'central/seed/10-auth-seed.sql'; Plain = $true }
+    @{ Path = 'central/seed/20-hoc-vu-seed.sql'; Plain = $true }
+    @{ Path = 'central/seed/99-reset-fixture.sql'; Plain = $true }
+    @{ Path = 'central/tests/10-verify-hoc-vu.sql'; Plain = $true }
 )
 
 # Khong file .sql nao duoc nam ngoai danh sach tren.
@@ -53,6 +89,22 @@ $cfg = Import-PowerShellDataFile (Join-Path $dbRoot 'config.ps1')
 $caseCount = 0
 foreach ($script in $scripts) {
     $source = Get-Content -LiteralPath (Join-Path $dbRoot $script.Path) -Raw -Encoding UTF8
+    if ($script.Plain) {
+        if ($source -match '\$\([A-Za-z][A-Za-z0-9]*\)|(?m)^:') {
+            throw "$($script.Path): file Plain khong duoc dung bien/directive SQLCMD."
+        }
+        $parseErrors = $null
+        $reader = New-Object IO.StringReader($source)
+        $null = $parser.Parse($reader, [ref] $parseErrors)
+        $reader.Dispose()
+        if ($parseErrors.Count -gt 0) {
+            $details = $parseErrors | ForEach-Object { "line $($_.Line): $($_.Message)" }
+            throw "$($script.Path): $($details -join '; ')"
+        }
+        $caseCount++
+        Write-Output "PASS syntax (plain): $($script.Path)"
+        continue
+    }
     foreach ($site in $script.Sites) {
         if ($script.CentralAction) {
             $preview = (& (Join-Path $dbRoot 'central/run.ps1') -Action $script.CentralAction -ConfigPath (Join-Path $dbRoot 'central/config.example.psd1') -WhatIf 6>&1 | Out-String -Width 32767)

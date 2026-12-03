@@ -6,44 +6,41 @@ Quyết định ngày 24/09/2026 (D20): làm **Phần 1** — UI/UX và nghiệp
 Cách cài và chạy: [hướng dẫn cài Phần 1](PTIT-One-Cai-Dat-Phan-1.md).
 Phân công và nghiệm thu: [kế hoạch Phần 1](PTIT-One-Ke-Hoach-Chung-8-Tuan-Theo-Chuc-Nang.md).
 
-## Trạng thái thật — cập nhật 25/09/2026
+## Trạng thái thật — cập nhật 08/10/2026
 
-**Đã chạy được:**
+**Đã chạy được** (chi tiết endpoint, quyền, mã lỗi: [API Contract](PTIT-One-API-Contract.md)):
 
-- `apps/api` Spring Boot 4.1.1, JDK 21, Maven Wrapper; chia module `auth`,
-  `student`, `course`, `enrollment`, `grade`, `timetable`, `health`, `shared`.
-- `GET /api/health` — liveness, không nói gì về DB.
-- **Đã nối database.** Profile `central` cấu hình một DataSource;
-  `GET /api/health/db` trả về database và login thật mà API đang dùng.
-  Profile mặc định **không** nối DB nên máy chưa cài SQL Server vẫn chạy được API.
-- `scripts/dev-api.ps1` nạp `apps/api/.env` vào môi trường tiến trình.
+- `apps/api` Spring Boot 4.1.1, JDK 21; profile `central` nối một DataSource tới
+  `PTITONE_CENTRAL`, profile mặc định không nối DB.
+- Schema `V1`–`V8` chạy tự động bằng Flyway lúc API khởi động — cách chạy ở
+  [hướng dẫn cài Phần 1](PTIT-One-Cai-Dat-Phan-1.md#migration-và-seed).
+- **A0** xác thực: đăng nhập, refresh có rotation, logout/logout-all, phân quyền.
+- **F02** Admin Master cấp hồ sơ SV/GV kèm tài khoản, kích hoạt bằng mã một lần,
+  cấp lại mã, khoá/mở tài khoản. Cấp tài khoản chỉ ở Master (chốt 02/10/2026).
+- **A1** email + xác minh, đổi mật khẩu, quên mật khẩu bằng mã 6 số gửi qua
+  Brevo, giới hạn tần suất `429`. Cần `PTITONE_OTP_SECRET` và các biến
+  `PTITONE_MAIL_*` trong `.env` (xem `apps/api/.env.example`).
+- **F03** môn học, tiên quyết (chặn chu trình), khoa, học kỳ, chương trình đào tạo;
+  xoá môn chưa từng dùng, chặn khi môn là tiên quyết / đã có lớp / trong CTĐT.
+- **F04** lớp học phần, phân công GV, lịch học (chặn trùng GV/phòng), đợt đăng ký, huỷ lớp.
+- **F05** GV xem lớp phụ trách, danh sách SV và sĩ số; lịch dạy GV.
+- **F06** nhập điểm (kiểm phiên bản), công bố, khoá điểm.
+- **F07** SV xem bảng điểm; **F09** SV xem thời khoá biểu.
+- SV tự sửa phần lý lịch và ảnh đại diện, với điều kiện **email đã xác minh**.
+- **F08** đăng ký và huỷ học phần, có test tương tranh 30 chỗ / 100 SV;
+  Admin cơ sở gỡ một SV khỏi lớp, có lý do và thông báo.
+- Thống kê (module `report`) và thông báo soạn tay + tự sinh (module `notification`).
+- `openapi.json` sinh từ code; `OpenApiContractTest` làm build đỏ nếu lệch.
 
 **Chưa có:**
 
-- Schema, migration, seed — `db/central/migrations/` mới chỉ có README (TV2).
-- Xác thực, phiên, quyền — chưa chốt contract F01, chưa chọn thư viện JWT.
-- Mọi API nghiệp vụ. Sáu module nghiệp vụ hiện chỉ có `package-info.java`;
-  **chỉ `health` có code thật**. Gọi thử endpoint nghiệp vụ trả 404 là đúng.
+- Bootstrap Admin Master đầu tiên (hiện dùng `admin.master` của seed).
+- Thông báo đổi lịch/phòng và nhắc đợt đăng ký sắp đóng.
 
-> Nối được DB **không** đồng nghĩa xong ENV-05. Phần còn lại — truy vấn bảng
-> thật, transaction rollback, kiểm quyền qua API — cần schema của TV2 trước.
+## Quy ước nhánh
 
-## Nhánh nên làm tiếp
-
-Mỗi nhánh là một task, tạo từ `dev` đã cập nhật, đi qua PR theo README.
-Không push thẳng `dev`/`main`, không force-push nhánh người khác.
-
-| Nhánh | Người | Trạng thái và phụ thuộc |
-|---|---|---|
-| `feature/api-central-datasource` | TV5 | ✅ **Xong** — JDBC, một DataSource, `/api/health/db` |
-| `feature/db-central-schema` | TV2 | ⏳ **Đang chặn nhiều việc nhất.** Schema/migration/seed cho `PTITONE_CENTRAL` |
-| `feature/api-auth` | TV5 | Cần schema + contract F01 đã chốt với TV4 |
-| `feature/web-auth` | TV6 | Nối màn đăng nhập với contract auth; UI làm trước bằng mock có nhãn |
-| `feature/api-prerequisites` | TV5, TV2 hỗ trợ SQL | Sau auth/schema: API môn và tiên quyết, kiểm chu trình, quyền Admin |
-| `feature/web-student-pages` | TV6 | Lịch và bảng điểm theo contract; nghiệm thu bằng API thật |
-
-Không tạo nhánh dài hạn tên `Backend` gom mọi tính năng. Nhánh `FrontEnd`
-giữ nguyên để tham chiếu; task frontend mới cũng dùng `feature/<module>-<task>`.
+Mỗi task một nhánh `feature/<module>-<task>` tạo từ `dev`, đi qua PR theo
+README. Không push thẳng `dev`/`main`, không force-push nhánh người khác.
 
 ## Cập nhật máy đang dùng thư mục frontend cũ
 

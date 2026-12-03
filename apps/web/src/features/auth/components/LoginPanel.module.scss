@@ -1,0 +1,162 @@
+@use '@/styles/tokens' as tokens;
+
+.identity {
+  margin: 0 0 tokens.$space-md;
+}
+
+.row {
+  display: grid;
+  grid-template-columns: 72px minmax(0, 1fr);
+  gap: tokens.$space-md;
+  padding: tokens.$space-2xs 0;
+  font-size: tokens.$font-size-sm;
+  line-height: 1.4;
+}
+
+.term {
+  color: var(--accent-red);
+}
+
+.value {
+  margin: 0;
+  font-weight: 600;
+  color: var(--notice-text);
+  overflow-wrap: anywhere;
+}
+
+/* Nút cam đỏ rộng hết khung như cổng gốc — tách hẳn khỏi các liên kết. */
+.signOut {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: tokens.$space-sm;
+  width: 100%;
+  padding: tokens.$space-sm tokens.$space-md;
+  font: inherit;
+  font-size: tokens.$font-size-sm;
+  font-weight: 600;
+  color: var(--ptit-on-brand);
+  background: linear-gradient(to bottom, var(--new-badge), var(--ptit-footer-from));
+  border: 1px solid var(--ptit-footer-from);
+  border-radius: tokens.$radius-sm;
+  cursor: pointer;
+  transition: filter tokens.$transition-fast;
+
+  &:hover:not(:disabled) {
+    filter: brightness(0.92);
+  }
+
+  &:disabled {
+    cursor: progress;
+    opacity: 0.7;
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--callout-border);
+    outline-offset: 2px;
+  }
+}
+
+.changePassword {
+  display: block;
+  margin-top: tokens.$space-sm;
+  font-size: tokens.$font-size-sm;
+  font-style: italic;
+  text-align: right;
+  color: var(--notice-text);
+  text-decoration: none;
+
+  &:hover {
+    color: var(--accent-red);
+    text-decoration: underline;
+  }
+}
+
+/* Hai lối thoát dưới biểu mẫu: chưa có mật khẩu (kích hoạt) và mất mật khẩu
+   (khôi phục). Đặt cạnh nhau vì người dùng thường không biết mình thuộc ca nào. */
+.helpLinks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: tokens.$space-xs tokens.$space-lg;
+  justify-content: space-between;
+  margin: tokens.$space-lg 0 0;
+  font-size: tokens.$font-size-sm;
+  font-weight: 600;
+  letter-spacing: 0.15px;
+
+  a {
+    position: relative;
+    padding-block: tokens.$space-2xs;
+    color: var(--notice-text);
+    text-decoration: none;
+    transition: color tokens.$transition-fast;
+
+    /* Gạch chân trượt ra khi hover — nhẹ hơn underline đột ngột. */
+    &::after {
+      position: absolute;
+      right: 0;
+      bottom: 0;
+      left: 0;
+      height: 2px;
+      border-radius: 2px;
+      background: var(--accent-red);
+      transform: scaleX(0);
+      transform-origin: left;
+      transition: transform tokens.$transition-fast;
+      content: '';
+    }
+
+    &:hover {
+      color: var(--accent-red);
+
+      &::after {
+        transform: scaleX(1);
+      }
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--callout-border);
+      outline-offset: 2px;
+      border-radius: tokens.$radius-sm;
+    }
+  }
+}
+
+.mockHint {
+  margin: tokens.$space-lg 0 0;
+  padding: tokens.$space-sm tokens.$space-md;
+  font-size: tokens.$font-size-xs;
+  line-height: 1.6;
+  letter-spacing: 0.1px;
+  color: var(--notice-meta);
+  background: var(--field-icon-bg);
+  border: 1px dashed var(--field-border);
+  border-radius: tokens.$radius-sm;
+}
+
+.loading {
+  font-size: tokens.$font-size-sm;
+  letter-spacing: 0.15px;
+  color: var(--notice-meta);
+  animation: pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes pulse {
+  0%,
+  100% {
+    opacity: 0.55;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .loading {
+    animation: none;
+  }
+
+  .helpLinks a::after {
+    transition: none;
+  }
+}

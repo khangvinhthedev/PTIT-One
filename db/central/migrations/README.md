@@ -33,6 +33,21 @@ cho mỗi file SQL mới và kiểm chứng riêng trên SQL Server.
 - `V1__auth_slice.sql` — lát cắt auth (AUTH-02, TV5): `CoSo`, `DanhBaNguoiDung`,
   `TaiKhoan`, `TaiKhoanMaster`, `PhienDangNhap`, `TokenLamMoi`. Schema học vụ
   của T2 bắt đầu từ `V2`, không tạo lại các bảng trên.
+- `V2__hoc_vu_schema.sql` — schema học vụ: 7 bảng danh mục + 9 bảng vận hành,
+  CHECK/UNIQUE/chỉ mục, hợp nhất từ `db/master/01` + `db/site/10..12`. Bỏ
+  Mirror/Outbox/YeuCau/KetQua. FK chỉ có ở Phần 1 đánh dấu `[P1]` trong file.
+- `V3__dot_dang_ky_mot_dot_mo.sql` — mỗi cơ sở chỉ một đợt `DANG_MO` mỗi học kỳ.
+- `V4__thong_bao.sql` — `ThongBao`, `ThongBaoNguoiNhan` cho module `notification`
+  (nhóm cho phép ngày 02/10/2026): thông báo soạn tay và tự sinh, trạng thái đọc.
+- `V5__kich_hoat_tai_khoan.sql` — F02: `TaiKhoan.MatKhauHash` cho phép `NULL`
+  (= chưa kích hoạt) và bảng `MaKichHoat` (hash mã kích hoạt một lần).
+- `V6__email_va_ma_xac_thuc.sql` — A1: email + trạng thái xác minh ở `TaiKhoan`
+  và `TaiKhoanMaster`, `MaKichHoat.EmailNhan`, bảng `MaXacThuc` (mã 6 số, HMAC).
+- `V7__ma_co_so_chu_hoa.sql` — sửa 9 cột mã cơ sở về chữ hoa và thêm 10 CHECK
+  ép buộc. Vá lỗi thật ngày 03/10/2026: hồ sơ lưu `'hcm'` làm sinh viên không
+  đăng ký được học phần, vì Java so sánh phân biệt hoa thường còn collation
+  `Vietnamese_CI_AS` thì không. ⚠️ CHECK phải dùng `COLLATE Latin1_General_BIN2`
+  — dưới collation CI thì `MaCoSo = UPPER(MaCoSo)` luôn đúng nên vô dụng.
 
 Tài khoản chạy migration cần `db_ddladmin` (hoặc cao hơn). Login chỉ có
 `CONNECT` sẽ báo `CREATE TABLE permission denied`.

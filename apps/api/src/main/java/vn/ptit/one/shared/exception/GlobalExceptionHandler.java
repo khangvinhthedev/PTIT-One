@@ -11,8 +11,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.validation.FieldError;
 import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.MissingServletRequestParameterException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
+import org.springframework.web.method.annotation.MethodArgumentTypeMismatchException;
+import org.springframework.web.multipart.MaxUploadSizeExceededException;
 
 import jakarta.servlet.http.HttpServletRequest;
 import vn.ptit.one.shared.config.TraceIdFilter;
@@ -43,6 +46,34 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> unreadable(HttpServletRequest request) {
         return ResponseEntity.badRequest().body(ApiError.of("VALIDATION_ERROR",
                 "Không đọc được nội dung request.", TraceIdFilter.current(request)));
+    }
+
+    /** Tham số sai kiểu, ví dụ {@code ?tuan=abc} hoặc mã thông báo không phải UUID. */
+    @ExceptionHandler(MethodArgumentTypeMismatchException.class)
+    public ResponseEntity<ApiError> typeMismatch(MethodArgumentTypeMismatchException ex, HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(new ApiError("VALIDATION_ERROR",
+                "Dữ liệu gửi lên không hợp lệ.", Map.of(ex.getName(), "Sai định dạng."),
+                TraceIdFilter.current(request)));
+    }
+
+    @ExceptionHandler(MissingServletRequestParameterException.class)
+    public ResponseEntity<ApiError> missingParameter(MissingServletRequestParameterException ex,
+            HttpServletRequest request) {
+        return ResponseEntity.badRequest().body(new ApiError("VALIDATION_ERROR",
+                "Dữ liệu gửi lên không hợp lệ.", Map.of(ex.getParameterName(), "Bắt buộc."),
+                TraceIdFilter.current(request)));
+    }
+
+    /**
+     * File tải lên vượt trần {@code spring.servlet.multipart.max-file-size}.
+     *
+     * <p>Không có nhánh này thì Spring trả {@code 500} và người dùng chỉ thấy
+     * "lỗi máy chủ" cho một việc họ sửa được bằng cách chọn ảnh nhỏ hơn.
+     */
+    @ExceptionHandler(MaxUploadSizeExceededException.class)
+    public ResponseEntity<ApiError> tooLarge(HttpServletRequest request) {
+        return ResponseEntity.status(HttpStatus.PAYLOAD_TOO_LARGE).body(ApiError.of("FILE_TOO_LARGE",
+                "Ảnh quá lớn. Chọn ảnh dưới 5MB.", TraceIdFilter.current(request)));
     }
 
     @ExceptionHandler(DataAccessException.class)
