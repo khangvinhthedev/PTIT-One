@@ -17,6 +17,26 @@ $ErrorActionPreference = 'Stop'
 Add-Type -AssemblyName System.Web
 $ketQua = New-Object System.Collections.Generic.List[object]
 
+# Topology that tu config.ps1 + config.local.psd1 (cung quy uoc voi run.ps1):
+# site nao co khai trong Logins thi dung SQL Authentication, khong thi roi ve
+# Windows Auth (-E) - giu nguyen chay duoc kieu demo don-may cu.
+$dbRoot = Split-Path -Parent $PSScriptRoot
+$cfg = Import-PowerShellDataFile (Join-Path $dbRoot 'config.ps1')
+$localCfgPath = Join-Path $dbRoot 'config.local.psd1'
+$localCfg = if (Test-Path $localCfgPath) { Import-PowerShellDataFile $localCfgPath } else { $null }
+if ($localCfg -and $localCfg.Servers) {
+    foreach ($k in @($localCfg.Servers.Keys)) { $cfg.Servers[$k] = $localCfg.Servers[$k] }
+}
+$SrvMaster = $cfg.Servers.MASTER
+$SrvHCM = $cfg.Servers.HCM
+$SrvHN = $cfg.Servers.HN
+$SrvDN = $cfg.Servers.DN
+function LoginCuaServer($server) {
+    $site = ($cfg.Servers.GetEnumerator() | Where-Object { $_.Value -eq $server } | Select-Object -First 1).Key
+    if ($site -and $localCfg -and $localCfg.Logins -and $localCfg.Logins[$site]) { return $localCfg.Logins[$site] }
+    return $null
+}
+
 function Goi($vai, $s, $method, $path, $body, [string[]] $choPhep = @()) {
     $h = @{}
     if ($method -ne 'GET' -and $s) {
@@ -47,7 +67,12 @@ function DangNhap($u) {
     return $s
 }
 function Sql($srv, $db, $q) {
-    $r = sqlcmd -S $srv -d $db -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    $dangNhap = LoginCuaServer $srv
+    if ($dangNhap) {
+        $r = sqlcmd -S $srv -d $db -U $dangNhap.User -P $dangNhap.Password -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    } else {
+        $r = sqlcmd -S $srv -d $db -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    }
     if ($LASTEXITCODE -ne 0) { throw "sqlcmd loi tren $db : $r" }
 }
 
@@ -69,7 +94,12 @@ foreach ($p in '/health/db', '/teachers', "/reports/summary$hk", "/reports/cours
 foreach ($p in '/accounts', "/reports/summary$hk", "/reports/courses$hk", '/notifications', '/teachers', "/classes$hk") { $null = Goi 'Master' $ms 'GET' $p $null }
 
 # So tin chi truoc khi chay: phan don tra ve dung gia tri nay (khong thi moi lan chay du 3 TC).
-$tcTruoc = sqlcmd -S 'tcp:localhost,14330' -d PTITONE_HCM -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT ISNULL((SELECT SoTinChiDaDangKy FROM dbo.SinhVienHocKy WHERE MaSinhVien = 'B26DCCN001' AND MaHocKy = '$HocKy'), -1)"
+$dangNhapHCM = LoginCuaServer $SrvHCM
+if ($dangNhapHCM) {
+    $tcTruoc = sqlcmd -S $SrvHCM -d PTITONE_HCM -U $dangNhapHCM.User -P $dangNhapHCM.Password -C -h -1 -W -Q "SET NOCOUNT ON; SELECT ISNULL((SELECT SoTinChiDaDangKy FROM dbo.SinhVienHocKy WHERE MaSinhVien = 'B26DCCN001' AND MaHocKy = '$HocKy'), -1)"
+} else {
+    $tcTruoc = sqlcmd -S $SrvHCM -d PTITONE_HCM -E -C -h -1 -W -Q "SET NOCOUNT ON; SELECT ISNULL((SELECT SoTinChiDaDangKy FROM dbo.SinhVienHocKy WHERE MaSinhVien = 'B26DCCN001' AND MaHocKy = '$HocKy'), -1)"
+}
 # @(...) bao ngoai: mot dong ket qua la CHUOI, [0] se lay ky tu '6' -> [int] = 54.
 $tcTruoc = [int](@(@($tcTruoc) | Where-Object { $_ -match '^-?\d+$' })[0])
 $dot = $null; $ma = 'KHONG-TAO-DUOC'
@@ -98,7 +128,8 @@ $null = Goi 'SV' $sv 'POST' '/me/enrollments' @{ maLopHP = $ma }
 
 # --- Ghi: diem --------------------------------------------------------------
 $bang = Goi 'GV' $gv 'GET' "/classes/$ma/grades" $null
-$dong = if ($bang) { @($bang.diem | Where-Object { $_.maSinhVien -eq 'B26DCCN001' })[0] } else { $null }
+$dongKhop = @($bang.diem | Where-Object { $_.maSinhVien -eq 'B26DCCN001' })
+$dong = if ($dongKhop.Count -gt 0) { $dongKhop[0] } else { $null }
 if ($dong) {
     $null = Goi 'GV' $gv 'PUT' "/classes/$ma/grades" @{ diem = @(@{ maSinhVien = 'B26DCCN001'; diemChuyenCan = 9; diemGiuaKy = 8; diemCuoiKy = 7; version = $dong.version }) }
 }
@@ -126,7 +157,8 @@ foreach ($x in @(@('AdHCM', $ad, 'CO_SO', 'HCM'), @('Master', $ms, 'TOAN_TRUONG'
     }
 }
 $hop = Goi 'SV' $sv 'GET' '/me/notifications' $null
-$mot = if ($hop) { @($hop.thongBao)[0] } else { $null }
+$motDs = @($hop.thongBao)
+$mot = if ($motDs.Count -gt 0) { $motDs[0] } else { $null }
 if ($mot) { $null = Goi 'SV' $sv 'POST' "/me/notifications/$($mot.maThongBao)/read" $null }
 $null = Goi 'SV' $sv 'POST' '/me/notifications/read-all' $null
 # Thong bao toan truong cua Master phai toi hop thu SV o co so nha (Outbox ThongBaoDaGui).
@@ -173,7 +205,7 @@ $null = Goi 'GV' $gv 'POST' '/auth/logout' $null
 
 } finally {
 # --- Don ----------------------------------------------------------------------
-$null = Sql 'tcp:localhost,14330' 'PTITONE_HCM' @"
+$null = Sql $SrvHCM 'PTITONE_HCM' @"
 DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%' OR t.MaLopHP = '$ma';
 DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%' OR MaLopHP = '$ma';
 DELETE FROM dbo.Diem WHERE MaLopHP = '$ma';
@@ -182,13 +214,14 @@ DELETE FROM dbo.DangKyMonHoc WHERE MaLopHP = '$ma';
 DELETE FROM dbo.LichHoc WHERE MaLopHP = '$ma';
 DELETE FROM dbo.LopHocPhan WHERE MaLopHP = '$ma';
 DELETE FROM dbo.MaKichHoat WHERE TenDangNhap = '$SvTam';
+DELETE FROM dbo.MaXacThuc WHERE TenDangNhap = '$SvTam';
 DELETE FROM dbo.TaiKhoan WHERE TenDangNhap = '$SvTam';
 DELETE FROM dbo.SinhVien WHERE MaSinhVien = '$SvTam';
 UPDATE dbo.SinhVienHocKy SET SoTinChiDaDangKy = $tcTruoc, SoTinChiDangGiuCho = 0 WHERE MaSinhVien = 'B26DCCN001' AND MaHocKy = '$HocKy' AND $tcTruoc >= 0;
 "@
-$null = Sql 'tcp:localhost,14332' 'PTITONE_DN' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%';"
-$null = Sql 'tcp:localhost,14331' 'PTITONE_HN' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.MaKichHoat WHERE TenDangNhap = 'GVAPI96'; DELETE FROM dbo.TaiKhoan WHERE TenDangNhap = 'GVAPI96'; DELETE FROM dbo.GiangVien WHERE MaGiangVien = 'GVAPI96';"
-$null = Sql 'tcp:localhost,14330' 'PTITONE_MASTER' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.OutboxSuKien WHERE KhoaThucThe IN ('$SvTam', 'GVAPI96') OR (LoaiSuKien = 'ThongBaoDaGui' AND NoiDung LIKE N'%Kiem tra API%'); DELETE FROM dbo.DanhBaNguoiDung WHERE TenDangNhap IN ('$SvTam', 'GVAPI96'); DELETE FROM dbo.MonHoc WHERE MaMonHoc = 'TST9601';"
+$null = Sql $SrvDN 'PTITONE_DN' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%';"
+$null = Sql $SrvHN 'PTITONE_HN' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.MaKichHoat WHERE TenDangNhap = 'GVAPI96'; DELETE FROM dbo.TaiKhoan WHERE TenDangNhap = 'GVAPI96'; DELETE FROM dbo.GiangVien WHERE MaGiangVien = 'GVAPI96';"
+$null = Sql $SrvMaster 'PTITONE_MASTER' "DELETE n FROM dbo.ThongBaoNguoiNhan n JOIN dbo.ThongBao t ON t.MaThongBao = n.MaThongBao WHERE t.TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.ThongBao WHERE TieuDe LIKE N'Kiem tra API%'; DELETE FROM dbo.OutboxSuKien WHERE KhoaThucThe IN ('$SvTam', 'GVAPI96') OR (LoaiSuKien = 'ThongBaoDaGui' AND NoiDung LIKE N'%Kiem tra API%'); DELETE FROM dbo.DanhBaNguoiDung WHERE TenDangNhap IN ('$SvTam', 'GVAPI96'); DELETE FROM dbo.MonHoc WHERE MaMonHoc = 'TST9601';"
 if ($dot) {
     $null = Goi 'AdHCM' $ad 'PUT' "/enrollment-periods/$($dot.maDot)" @{ maHocKy = $HocKy; trangThai = $dot.trangThai; thoiGianMo = $dot.thoiGianMo; thoiGianDong = $dot.thoiGianDong }
 }

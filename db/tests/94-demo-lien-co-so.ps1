@@ -21,14 +21,35 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
-$SrvHCM = 'tcp:localhost,14330'
-$SrvHN = 'tcp:localhost,14331'
+# Topology that lay tu config.ps1 + config.local.psd1 (cung quy uoc voi run.ps1):
+# site nao co khai trong Logins thi dung SQL Authentication, khong thi roi ve
+# Windows Auth (-E) - giu nguyen chay duoc kieu demo don-may cu.
+$dbRoot = Split-Path -Parent $PSScriptRoot
+$cfg = Import-PowerShellDataFile (Join-Path $dbRoot 'config.ps1')
+$localCfgPath = Join-Path $dbRoot 'config.local.psd1'
+$localCfg = if (Test-Path $localCfgPath) { Import-PowerShellDataFile $localCfgPath } else { $null }
+if ($localCfg -and $localCfg.Servers) {
+    foreach ($k in @($localCfg.Servers.Keys)) { $cfg.Servers[$k] = $localCfg.Servers[$k] }
+}
+$SrvHCM = $cfg.Servers.HCM
+$SrvHN = $cfg.Servers.HN
 $loi = @()
+
+function LoginCuaServer($server) {
+    $site = ($cfg.Servers.GetEnumerator() | Where-Object { $_.Value -eq $server } | Select-Object -First 1).Key
+    if ($site -and $localCfg -and $localCfg.Logins -and $localCfg.Logins[$site]) { return $localCfg.Logins[$site] }
+    return $null
+}
 
 # SET NOCOUNT ON va lay DONG CUOI: khong co no thi "(n rows affected)" lot vao
 # ket qua va moi phep so sanh so deu hong.
 function Sql($server, $db, $q) {
-    $r = sqlcmd -S $server -d $db -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    $dangNhap = LoginCuaServer $server
+    if ($dangNhap) {
+        $r = sqlcmd -S $server -d $db -U $dangNhap.User -P $dangNhap.Password -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    } else {
+        $r = sqlcmd -S $server -d $db -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    }
     if ($LASTEXITCODE -ne 0) { throw "sqlcmd loi tren $db : $r" }
     $dong = @($r | Where-Object { $_ -and $_.Trim() -ne '' -and $_ -notmatch 'rows affected' })
     if ($dong.Count -eq 0) { return '' }

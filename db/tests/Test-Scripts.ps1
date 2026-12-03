@@ -31,6 +31,7 @@ $scripts = @(
     @{ Path = 'master/09-thong-bao.sql'; Sites = @('MASTER') }
     @{ Path = 'master/11-outbox.sql'; Sites = @('MASTER') }
     @{ Path = 'master/10-vai-tro.sql'; Sites = @('MASTER') }
+    @{ Path = 'master/12-grant-thuc-thi.sql'; Sites = @('MASTER') }
     @{ Path = 'migrate/50-tach-du-lieu.sql'; Sites = @('MASTER') }
     @{ Path = 'migrate/51-doi-soat.sql'; Sites = @('MASTER') }
     @{ Path = 'replication/20-linked-server.sql'; Sites = @('MASTER') }

@@ -16,12 +16,27 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $PSNativeCommandUseErrorActionPreference = $false
 
-$Srv = @{ MASTER = 'tcp:localhost,14330'; HN = 'tcp:localhost,14331'; DN = 'tcp:localhost,14332' }
+# Topology that tu config.ps1 + config.local.psd1 (cung quy uoc voi run.ps1):
+# site nao co khai trong Logins thi dung SQL Authentication, khong thi roi ve
+# Windows Auth (-E) - giu nguyen chay duoc kieu demo don-may cu.
+$dbRoot = Split-Path -Parent $PSScriptRoot
+$cfg = Import-PowerShellDataFile (Join-Path $dbRoot 'config.ps1')
+$localCfgPath = Join-Path $dbRoot 'config.local.psd1'
+$localCfg = if (Test-Path $localCfgPath) { Import-PowerShellDataFile $localCfgPath } else { $null }
+if ($localCfg -and $localCfg.Servers) {
+    foreach ($k in @($localCfg.Servers.Keys)) { $cfg.Servers[$k] = $localCfg.Servers[$k] }
+}
+$Srv = @{ MASTER = $cfg.Servers.MASTER; HN = $cfg.Servers.HN; DN = $cfg.Servers.DN }
 $Db = @{ MASTER = 'PTITONE_MASTER'; HN = 'PTITONE_HN'; DN = 'PTITONE_DN' }
 $loi = @()
 
 function Sql($nut, $q) {
-    $r = sqlcmd -S $Srv[$nut] -d $Db[$nut] -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    $dangNhap = if ($localCfg -and $localCfg.Logins) { $localCfg.Logins[$nut] } else { $null }
+    if ($dangNhap) {
+        $r = sqlcmd -S $Srv[$nut] -d $Db[$nut] -U $dangNhap.User -P $dangNhap.Password -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    } else {
+        $r = sqlcmd -S $Srv[$nut] -d $Db[$nut] -E -C -I -b -h -1 -W -Q "SET NOCOUNT ON;`n$q"
+    }
     if ($LASTEXITCODE -ne 0) { throw "sqlcmd loi tren $nut : $r" }
     $dong = @($r | Where-Object { $_ -and $_.Trim() -ne '' })
     if ($dong.Count -eq 0) { return '' }

@@ -18,15 +18,13 @@
     # Plan B — tất cả một máy  : dùng named instance, ví dụ '.\SITE_HN'.
     # -----------------------------------------------------------------
     Servers = @{
-        # Da biet (19/10): may HN do mot thanh vien giu, vao Radmin 26.119.18.135.
-        # Them dong nay vao hosts tren MOI may — replication luu TEN MAY, khong luu IP:
-        #     26.119.18.135   DESKTOP-IDRP0NT
-        #
-        # CHUA biet: may nao nhan HCM va DN. Hai dong duoi con la gia tri tam.
+        # Cap nhat 01/12: BON may rieng (khong con HCM chung instance voi
+        # Master nhu "phuong an 3 may" o tren) — ca bon da xac nhan qua
+        # @@SERVERNAME tren may that.
         MASTER = 'DESKTOP-85V5Q0S\PTITONE'
-        HCM    = 'DESKTOP-85V5Q0S\PTITONE'
-        HN     = 'DESKTOP-IDRP0NT'
-        DN     = 'SRV-DN'
+        HCM    = 'DESKTOP-2G45589'
+        HN     = 'DESKTOP-IDRP0NT\PTITONE'
+        DN     = 'LAPTOP-M28LPG8G\PTITONE'
     }
 
     # -----------------------------------------------------------------

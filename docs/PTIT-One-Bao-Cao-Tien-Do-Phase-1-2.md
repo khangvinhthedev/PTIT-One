@@ -120,7 +120,7 @@ từng cơ sở — không phải chép lại toàn bộ bảng mỗi lần.
 | Yêu cầu | Kết quả đã đo được |
 |---|---|
 | #1 Phân mảnh | 10/10 bảng khớp số dòng, kiểm trên 3 máy thật |
-| #2 Nhân bản | Sửa tại Master → cả 3 cơ sở nhận được sau tối đa **8 giây** |
+| #2 Nhân bản | Sửa tại Master → cả 3 cơ sở nhận được sau tối đa **9 giây** — đo thật qua Radmin VPN trên 3 máy vật lý (HCM 9s, ĐN 9s, HN 7s), không phải đo trong một máy |
 
 ---
 
